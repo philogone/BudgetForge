@@ -1,0 +1,21 @@
+name: budgetforge-test
+services:
+  testdb:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: test, POSTGRES_USER: test, POSTGRES_PASSWORD: test }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  tests:
+    build: ./backend
+    depends_on:
+      testdb: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql+asyncpg://test:test@testdb:5432/test
+      SECRET_KEY: test-secret-key-test-secret-key-test-secret
+      PDF_STORAGE_DIR: /tmp/pdfs
+      FIRST_ADMIN_EMAIL: admin@test.io
+      FIRST_ADMIN_PASSWORD: adminpass123
+    command: pytest -v

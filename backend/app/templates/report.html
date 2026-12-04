@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: A4; margin: 24mm 15mm 20mm 15mm;
+    @top-left { content: "Budget IT {{ year }}"; font: 9pt sans-serif; color: #555; }
+    @top-right { content: "BudgetForge"; font: 9pt sans-serif; color: #555; }
+    @bottom-left { content: "Édité le {{ generated.strftime('%d/%m/%Y') }}"; font: 8pt sans-serif; color: #777; }
+    @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 9pt sans-serif; color: #555; }
+  }
+  @page :first { margin-top: 15mm; @top-left { content: none; } @top-right { content: none; } }
+  body { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; font-size: 9pt; color: #1b2430; }
+  h1 { font-size: 22pt; color: #1e3a5f; margin: 0 0 4mm; }
+  h2 { font-size: 13pt; color: #1e3a5f; border-bottom: 1.5px solid #1e3a5f; padding-bottom: 1mm; margin: 8mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 6mm 0 2mm; break-after: avoid; }
+  .cover { text-align: center; padding-top: 60mm; break-after: page; }
+  .cover .sub { font-size: 12pt; color: #555; margin-bottom: 12mm; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 4mm; justify-content: center; }
+  .kpi { border: 1px solid #cfd6e0; border-radius: 3mm; padding: 4mm 6mm; min-width: 50mm; background: #f5f8fc; }
+  .kpi .v { font-size: 13pt; font-weight: bold; color: #1e3a5f; }
+  .kpi .l { font-size: 8pt; color: #667; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+  thead { display: table-header-group; }
+  th { background: #1e3a5f; color: #fff; font-size: 8pt; padding: 1.6mm; text-align: left; }
+  td { padding: 1.4mm 1.6mm; border-bottom: 0.5px solid #d6dbe3; vertical-align: top; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  .r { text-align: right; white-space: nowrap; }
+  tr.cat td { background: #e8eef5; font-weight: bold; }
+  tr.tot td { background: #1e3a5f; color: #fff; font-weight: bold; }
+  .yes { color: #1a7f37; font-weight: bold; } .no { color: #b42318; font-weight: bold; }
+  .muted { color: #777; }
+</style>
+</head>
+<body>
+{% macro amounts(n) -%}
+  <td class="r">{{ n.allocated|eur }}</td>
+  <td class="r">{{ n.engaged.ht|eur }}</td><td class="r">{{ n.invoiced.ht|eur }}</td>
+  <td class="r">{{ n.invoiced.tva|eur }}</td><td class="r">{{ n.invoiced.ttc|eur }}</td>
+  <td class="r">{{ n.remaining_to_commit.ht|eur }}</td><td class="r">{{ n.consumption_rate.ht|pct }}</td>
+{%- endmacro %}
+{% set head %}
+  <tr><th>Libellé</th><th class="r">Alloué</th><th class="r">Engagé HT</th><th class="r">Facturé HT</th>
+  <th class="r">TVA facturée</th><th class="r">Facturé TTC</th><th class="r">Reste à engager</th><th class="r">Conso.</th></tr>
+{% endset %}
+
+<section class="cover">
+  <h1>
+    {%- if scope == 'global' %}Budget IT {{ year }}
+    {%- elif scope == 'category' %}Budget IT {{ year }} — {{ cats[0].name }}
+    {%- else %}Budget IT {{ year }} — {{ cats[0].children[0].name }}{% endif -%}
+  </h1>
+  <div class="sub">
+    {%- if scope == 'subcategory' %}Pôle de dépense · {{ cats[0].name }}
+    {%- elif scope == 'category' %}Catégorie principale
+    {%- else %}Budget annuel global{% endif %} · édité le {{ generated|fdate }}</div>
+  {% set k = cats[0] if scope == 'category' else (cats[0].children[0] if scope == 'subcategory' else root) %}
+  <div class="kpis">
+    <div class="kpi"><div class="v">{{ k.allocated|eur }}</div><div class="l">Budget alloué</div></div>
+    <div class="kpi"><div class="v">{{ k.engaged.ht|eur }}</div><div class="l">Engagé HT</div></div>
+    <div class="kpi"><div class="v">{{ k.invoiced.ht|eur }}</div><div class="l">Facturé HT</div></div>
+    <div class="kpi"><div class="v">{{ k.invoiced.tva|eur }}</div><div class="l">TVA facturée</div></div>
+    <div class="kpi"><div class="v">{{ k.invoiced.ttc|eur }}</div><div class="l">Facturé TTC</div></div>
+    <div class="kpi"><div class="v">{{ k.remaining_to_commit.ht|eur }}</div><div class="l">Reste à engager (HT)</div></div>
+    <div class="kpi"><div class="v">{{ k.remaining_to_pay.ht|eur }}</div><div class="l">Reste à payer (HT)</div></div>
+    <div class="kpi"><div class="v">{{ k.consumption_rate.ht|pct }}</div><div class="l">Taux de consommation</div></div>
+  </div>
+  <p class="muted" style="margin-top:10mm">Engagé = commandes validées + factures · Facturé = consommé · Enveloppes saisies par pôle.</p>
+</section>
+
+<h2>Synthèse par catégorie</h2>
+<table>
+  <thead>{{ head }}</thead>
+  <tbody>
+  {% for c in cats %}
+    <tr class="cat"><td>{{ c.name }}{% if not c.active %} <span class="muted">(désactivée)</span>{% endif %}</td>{{ amounts(c) }}</tr>
+    {% for s in c.children %}
+    <tr><td>&nbsp;&nbsp;{{ s.name }}{% if not s.active %} <span class="muted">(désactivé)</span>{% endif %}</td>{{ amounts(s) }}</tr>
+    {% endfor %}
+  {% endfor %}
+  {% if scope == 'global' %}<tr class="tot"><td>TOTAL {{ year }}</td>{{ amounts(root) }}</tr>{% endif %}
+  </tbody>
+</table>
+
+{% if scope != 'global' %}
+<h2>Détail des dépenses</h2>
+{% for c in cats %}{% for s in c.children %}
+  <h3>{{ c.name }} › {{ s.name }}</h3>
+  {% set items = expenses_by_sub.get(s.id, []) %}
+  {% if items %}
+  <table>
+    <thead><tr><th>Date</th><th>Libellé</th><th>Fournisseur</th><th>N° facture</th><th>Statut</th>
+      <th class="r">HT</th><th class="r">Taux</th><th class="r">TVA</th><th class="r">TTC</th><th>Justificatif</th></tr></thead>
+    <tbody>
+    {% for e in items %}
+      <tr><td>{{ e.expense_date|fdate }}</td><td>{{ e.label }}</td><td>{{ e.supplier }}</td><td>{{ e.invoice_number }}</td>
+        <td>{{ e.status|status }}</td><td class="r">{{ e.montant_ht|eur }}</td><td class="r">{{ e.taux_tva|pct }}</td>
+        <td class="r">{{ e.montant_tva|eur }}</td><td class="r">{{ e.montant_ttc|eur }}</td>
+        <td>{% if e.has_pdf %}<span class="yes">Oui ({{ e.attachments|length }})</span>{% else %}<span class="no">Non</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Aucune dépense.</p>{% endif %}
+{% endfor %}{% endfor %}
+{% endif %}
+</body>
+</html>
